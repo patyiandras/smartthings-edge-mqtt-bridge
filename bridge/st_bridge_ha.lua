@@ -2,6 +2,7 @@
 -- Entity kinds follow what HA's own SmartThings integration creates, so the
 -- migrated entities can take over the old entity_ids.
 local ha = {}
+ha.SHARED_PARENT_ID = "stb_bridge"
 
 -- Custom capabilities of the sthm-bridge driver: SmartThings Home Monitor arm state
 -- (read-only, set by SmartThings rules) and arm/disarm requests from HA (the driver
@@ -295,13 +296,18 @@ function ha.discovery(device, opts)
   return out
 end
 
---- Diagnostic entities for the bridge itself (one HA device per bridged driver).
-function ha.bridge_discovery(bridge_id, driver_name, diag_topic, status_topic)
-  local dev = { identifiers = { bridge_id }, name = "ST Bridge " .. driver_name, manufacturer = "st_bridge" }
+--- Only the HA device is shared; diagnostic identities and availability stay per driver.
+function ha.bridge_discovery(bridge_id, driver_name, diag_topic, status_topic, shared_parent)
+  local dev = {
+    identifiers = { shared_parent and ha.SHARED_PARENT_ID or bridge_id },
+    name = shared_parent and "SmartThings Bridge" or ("ST Bridge " .. driver_name),
+    manufacturer = "st_bridge",
+  }
+  local prefix = shared_parent and (driver_name .. " ") or ""
   local out = {}
   local function sensor(key, name, extra)
     local p = {
-      name = name, unique_id = bridge_id .. "_" .. key, state_topic = diag_topic,
+      name = prefix .. name, unique_id = bridge_id .. "_" .. key, state_topic = diag_topic,
       value_template = "{{ value_json." .. key .. " }}", entity_category = "diagnostic",
       device = dev,
       availability_topic = status_topic,
@@ -322,7 +328,7 @@ function ha.bridge_discovery(bridge_id, driver_name, diag_topic, status_topic)
     json_attributes_topic = diag_topic, json_attributes_template = "{{ {'lines': value_json.logs} | tojson }}",
   })
   out[#out + 1] = { topic = "homeassistant/binary_sensor/" .. bridge_id .. "_online/config", payload = {
-    name = "Online", unique_id = bridge_id .. "_online", device_class = "connectivity",
+    name = prefix .. "Online", unique_id = bridge_id .. "_online", device_class = "connectivity",
     state_topic = status_topic, payload_on = "online", payload_off = "offline",
     entity_category = "diagnostic", device = dev,
   } }

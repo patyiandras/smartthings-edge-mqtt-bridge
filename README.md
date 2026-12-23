@@ -119,6 +119,25 @@ at the **broker log** first (Home Assistant: *Settings → Add-ons → Mosquitto
 - No line from the hub at all → wrong host or port, or a firewall. Use the IP address, because the
   hub cannot resolve `.local` names.
 
+### Optional shared Home Assistant device
+
+By default each driver has its own `ST Bridge <driver>` diagnostic device.
+To group several drivers, set `require("st_bridge").shared_parent = true` in
+each participating driver's source before the bridge attaches. They will use
+one **SmartThings Bridge** device (`stb_bridge`) for diagnostics and as the
+`via_device` parent of their devices. All opted-in drivers on the same Home
+Assistant instance share this group, even across hubs.
+
+Keep a distinct, stable bridge key per driver. It labels the diagnostics and
+keeps client IDs, discovery topics, unique IDs, commands and availability
+independent. One driver going offline does not take the others offline.
+
+Before switching, check automations targeting the old diagnostic *device*:
+its registry ID may change even though entity unique IDs stay the same.
+Reconnect each driver to overwrite its retained discovery configs. To undo,
+remove the option and reconnect. Check for other publishers referencing the
+old parent before removing any unused device in Home Assistant.
+
 ### Entity names
 
 The entity ids come from the SmartThings device label, e.g. `light.kitchen_lamp`. If you used the

@@ -19,6 +19,7 @@ local ha = require "st_bridge_ha"
 local cfg = require "st_bridge_config"
 
 local bridge = {
+  shared_parent = false, -- group participating drivers under one HA device
   devices = {},   -- device_id -> device object
   topics = {},    -- device_id -> list of retained discovery topics
   started = os.time(),
@@ -226,7 +227,7 @@ local function publish_discovery(device)
     state_prefix = STATE, cmd_prefix = CMD,
     availability_topic = bridge.status_topic,
     device_availability_topic = avail_topic(device.id),
-    via = bridge.bridge_id,
+    via = bridge.shared_parent and ha.SHARED_PARENT_ID or bridge.bridge_id,
   })
   local topics = {}
   for _, c in ipairs(configs) do
@@ -272,7 +273,9 @@ end
 
 local function publish_bridge_discovery()
   local m = bridge.mqtt
-  for _, c in ipairs(ha.bridge_discovery(bridge.bridge_id, bridge.key, bridge.diag_topic, bridge.status_topic)) do
+  local configs = ha.bridge_discovery(bridge.bridge_id, bridge.key, bridge.diag_topic,
+    bridge.status_topic, bridge.shared_parent)
+  for _, c in ipairs(configs) do
     m:publish(c.topic, ha.encode(json, c.payload), true)
   end
 end

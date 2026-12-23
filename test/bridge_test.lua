@@ -141,6 +141,32 @@ assert(find(pubs, "stb/dev-1/main/switchLevel/level").payload == "40")
 assert(find(pubs, "homeassistant/sensor/stb_bridge_zigbee-switch_memory_kb/config"), "diag discovery missing")
 assert(find(pubs, "stb/_bridge/zigbee-switch/diag"), "diag state missing")
 
+do
+  local topic = "homeassistant/sensor/stb_bridge_zigbee-switch_memory_kb/config"
+  local original = json.decode(find(pubs, topic).payload)
+  assert(original.device.identifiers[1] == cfg.device.via_device and original.name == "Memory")
+  assert(original.device.name == "ST Bridge zigbee-switch")
+  bridge.shared_parent = true
+  bridge.mqtt.opts.on_message("homeassistant/status", "online")
+  local shared = publishes()
+  local memory = json.decode(find(shared, topic).payload)
+  assert(memory.device.name == "SmartThings Bridge" and memory.device.identifiers[1] == "stb_bridge")
+  assert(memory.name == "zigbee-switch Memory" and memory.unique_id == original.unique_id)
+  assert(memory.state_topic == original.state_topic and memory.availability_topic == original.availability_topic)
+  local child = json.decode(find(shared, light.topic).payload)
+  assert(child.device.via_device == memory.device.identifiers[1])
+  assert(child.unique_id == cfg.unique_id and child.device.identifiers[1] == cfg.device.identifiers[1])
+  assert(child.command_topic == cfg.command_topic and child.state_topic == cfg.state_topic)
+  assert(child.availability[1].topic == cfg.availability[1].topic and child.availability[2].topic == cfg.availability[2].topic)
+  local other = require("st_bridge_ha").bridge_discovery("stb_bridge_other", "other", "other/diag", "other/status", true)
+  local second = find(other, "homeassistant/sensor/stb_bridge_other_memory_kb/config").payload
+  assert(second.device.identifiers[1] == child.device.via_device and second.unique_id ~= memory.unique_id)
+  assert(second.state_topic == "other/diag" and second.availability_topic == "other/status")
+  local online = find(other, "homeassistant/binary_sensor/stb_bridge_other_online/config").payload
+  assert(online.name == "other Online" and online.state_topic == "other/status")
+  bridge.shared_parent = false
+end
+
 -- event from the driver -> MQTT
 local ev = { capability = { ID = "switch" }, attribute = { NAME = "switch" }, value = { value = "on" } }
 lamp:emit_component_event(lamp.profile.components.main, ev)
