@@ -128,6 +128,19 @@ not controlled from two places.
 
 ## Own drivers
 
+### Read-only MQTT
+
+For a driver that only reports state, set `require("st_bridge").read_only = true`
+before `driver:run()` in the driver source, before the build inserts `attach`.
+The default is `false`. Read-only mode subscribes only to `homeassistant/status`
+for rediscovery and ignores both MQTT commands and custom `bridge.subscribe` routes.
+State, events, availability and diagnostics still publish. Home Assistant discovery
+omits entities with controls (including lights and refresh buttons); it does not
+convert them to sensors. SmartThings commands are unaffected.
+
+When changing an existing installation, clear only obsolete retained control
+discovery configs on the broker. Skipping discovery does not delete old configs.
+
 ### STHM Bridge
 
 A virtual LAN device that mirrors the SmartThings Home Monitor state (`armedAway` / `armedStay` /

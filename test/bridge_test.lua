@@ -314,6 +314,36 @@ assert(#handled == 0, "extra message must not reach the command dispatcher")
 lamp._state.main.switch.switch = "on" -- (no on/off check)
 msg("stbc/dev-1/main/switch/cmd", "on")
 assert(#handled == 1 and #got == 1, "command path still works")
+do
+  bridge.read_only = true
+  local monitor = new_device("monitor", "Monitor", { "contactSensor", "battery", "refresh" })
+  driver.lifecycle_dispatcher:dispatch(driver, monitor, "init")
+  sent = {}
+  bridge.mqtt.opts.on_connect(bridge.mqtt)
+  local count = 0
+  for _, packet in ipairs(sent) do
+    if decode(packet).kind == "subscribe" then
+      count = count + 1
+      assert(packet:find("homeassistant/status", 1, true))
+      assert(not packet:find("stbc/#", 1, true) and not packet:find("stmirror/", 1, true))
+    end
+  end
+  assert(count == 1)
+  local initial = publishes()
+  assert(find(initial, "stb/dev-1/main/switch/switch"))
+  assert(find(initial, "homeassistant/sensor/stb_monitor_main_battery/config"))
+  msg("stbc/dev-1/main/switch/cmd", "off")
+  msg("stmirror/kitchen/motion", "inactive")
+  assert(#handled == 1 and #got == 1, "read-only mode dispatched an inbound message")
+  msg("homeassistant/status", "online")
+  local birth = publishes()
+  assert(find(birth, "homeassistant/binary_sensor/stb_monitor_main_contact/config"))
+  assert(not find(birth, "homeassistant/light/stb_dev-1_main_light/config"))
+  assert(not find(birth, "homeassistant/button/stb_monitor_main_refresh/config"))
+  driver.lifecycle_dispatcher:dispatch(driver, monitor, "removed")
+  publishes()
+  bridge.read_only = false
+end
 bridge.skip_discovery = function() return true end
 msg("homeassistant/status", "online")
 for _, p in ipairs(publishes()) do

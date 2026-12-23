@@ -141,6 +141,7 @@ function ha.discovery(device, opts)
     local suffix = comp_id == "main" and "" or (" " .. comp_id)
 
     local function add(domain, key, payload)
+      if opts.read_only and payload.command_topic then return end
       local uid = string.format("stb_%s_%s_%s", device.id, comp_id, key)
       payload.unique_id = uid
       if opts.device_availability_topic then

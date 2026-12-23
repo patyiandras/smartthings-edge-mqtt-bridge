@@ -33,6 +33,7 @@ local bridge = {
   offline = {},   -- device_id -> true while reported unavailable to HA
   cmd_seq = {},   -- "device_id/component" -> counter of on/off/level commands (verify check)
   skip_discovery = nil, -- own drivers: fn(device) -> true = no HA entities for this device
+  read_only = false, -- publish state without accepting MQTT commands or extra routes
 }
 
 --- Register a callback for every emitted capability event (used by st-edge/patches).
@@ -224,6 +225,7 @@ local function publish_discovery(device)
   if bridge.skip_discovery and bridge.skip_discovery(device) then return end
   local configs = ha.discovery(device, {
     state_prefix = STATE, cmd_prefix = CMD,
+    read_only = bridge.read_only,
     availability_topic = bridge.status_topic,
     device_availability_topic = avail_topic(device.id),
     via = bridge.bridge_id,
@@ -279,8 +281,11 @@ end
 
 local function on_connect(m)
   m:publish(bridge.status_topic, "online", true)
-  local topics = { CMD .. "/#", "homeassistant/status" }
-  for _, e in ipairs(bridge.extra) do topics[#topics + 1] = e.filter end
+  local topics = { "homeassistant/status" }
+  if not bridge.read_only then
+    table.insert(topics, 1, CMD .. "/#")
+    for _, e in ipairs(bridge.extra) do topics[#topics + 1] = e.filter end
+  end
   m:subscribe(topics)
   publish_bridge_discovery()
   for _, device in pairs(bridge.devices) do publish_discovery(device) end
@@ -303,6 +308,7 @@ local function on_message(topic, payload)
     end
     return
   end
+  if bridge.read_only then return end
   for _, e in ipairs(bridge.extra) do
     if topic:sub(1, #e.prefix) == e.prefix then
       local ok, err = pcall(e.fn, topic, payload)
