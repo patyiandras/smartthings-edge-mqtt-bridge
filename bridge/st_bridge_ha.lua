@@ -130,10 +130,11 @@ local SENSORS = {
 }
 
 --- Build discovery configs for one device.
---- opts: state_prefix, cmd_prefix, availability_topic, device_availability_topic, via
+--- opts: state_prefix, cmd_prefix, availability_topic, device_availability_topic, via, excluded_sensors
 function ha.discovery(device, opts)
   local out = {}
   local dev = device_info(device, opts.via)
+  local excluded = opts.excluded_sensors or {}
 
   for comp_id, comp in pairs(device.profile.components) do
     local st = string.format("%s/%s/%s", opts.state_prefix, device.id, comp_id)
@@ -194,7 +195,7 @@ function ha.discovery(device, opts)
     end
 
     for cap_id, b in pairs(BINARY) do
-      if has(comp, cap_id) then
+      if not excluded[cap_id] and has(comp, cap_id) then
         add("binary_sensor", b[1], {
           name = b[1] .. suffix, device_class = b[2],
           state_topic = st .. "/" .. cap_id .. "/" .. b[1],
@@ -204,7 +205,7 @@ function ha.discovery(device, opts)
     end
 
     for cap_id, list in pairs(SENSORS) do
-      if has(comp, cap_id) then
+      if not excluded[cap_id] and has(comp, cap_id) then
         for _, s in ipairs(list) do
           add("sensor", s[1], {
             name = s[1] .. suffix, device_class = s[2], unit_of_measurement = s[3],

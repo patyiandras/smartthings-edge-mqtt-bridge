@@ -32,6 +32,7 @@ local bridge = {
   probed = {},    -- device_id -> os.time() of the last refresh sent to a silent device
   offline = {},   -- device_id -> true while reported unavailable to HA
   cmd_seq = {},   -- "device_id/component" -> counter of on/off/level commands (verify check)
+  excluded_sensors = nil, -- optional set of capability IDs omitted from sensor discovery
   skip_discovery = nil, -- own drivers: fn(device) -> true = no HA entities for this device
 }
 
@@ -225,6 +226,7 @@ local function publish_discovery(device)
   local configs = ha.discovery(device, {
     state_prefix = STATE, cmd_prefix = CMD,
     availability_topic = bridge.status_topic,
+    excluded_sensors = bridge.excluded_sensors,
     device_availability_topic = avail_topic(device.id),
     via = bridge.bridge_id,
   })

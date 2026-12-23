@@ -126,6 +126,22 @@ SmartThings cloud integration before, its entities already own these ids, so the
 get a `_2` suffix. Rename them in Home Assistant if needed. Disable the cloud entities, so a device is
 not controlled from two places.
 
+### Selective sensor discovery
+
+If a profile advertises measurements the driver cannot report, set a capability
+ID filter in the driver source before the bridge attaches:
+
+```lua
+require("st_bridge").excluded_sensors = { temperatureMeasurement = true, signalStrength = true }
+```
+
+By default nothing is excluded. The filter applies to the standard sensor and
+binary sensor mappings on every component of every device in that driver.
+It skips all attributes for a capability (both RSSI and LQI for `signalStrength`).
+It does not filter MQTT state, commands, custom mappings or bridge diagnostics.
+For existing installations, clear only the affected retained discovery configs
+on the broker. Remove the filter and reconnect to advertise them again.
+
 ## Own drivers
 
 ### STHM Bridge

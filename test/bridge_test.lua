@@ -212,6 +212,23 @@ local rssi = json.decode(find(pubs, "homeassistant/sensor/stb_dev-3_main_rssi/co
 assert(rssi.device_class == "signal_strength" and rssi.state_topic == "stb/dev-3/main/signalStrength/rssi")
 assert(find(pubs, "homeassistant/sensor/stb_dev-3_main_lqi/config"), "lqi missing")
 
+do
+  bridge.excluded_sensors = { signalStrength = true, tamperAlert = true }
+  msg("homeassistant/status", "online")
+  local filtered = publishes()
+  assert(not find(filtered, "homeassistant/sensor/stb_dev-3_main_lqi/config"))
+  assert(not find(filtered, "homeassistant/sensor/stb_dev-3_main_rssi/config"))
+  assert(not find(filtered, "homeassistant/binary_sensor/stb_dev-3_main_tamper/config"))
+  assert(find(filtered, "homeassistant/binary_sensor/stb_dev-3_main_contact/config"))
+  assert(find(filtered, "homeassistant/sensor/stb_dev-3_main_battery/config"))
+  door:emit_component_event(door.profile.components.main,
+    { capability = { ID = "signalStrength" }, attribute = { NAME = "rssi" }, value = { value = -60 } })
+  assert(find(publishes(), "stb/dev-3/main/signalStrength/rssi").payload == "-60")
+  bridge.excluded_sensors = nil
+  bridge.mqtt.opts.on_connect(bridge.mqtt)
+  assert(find(publishes(), "homeassistant/sensor/stb_dev-3_main_rssi/config"))
+end
+
 local remote = new_device("dev-4", "B1", { "button", "battery" })
 remote.profile.components.button1 = { id = "button1", capabilities = { { id = "button" } } }
 driver.lifecycle_dispatcher:dispatch(driver, remote, "added")
